@@ -17,27 +17,39 @@ def load_data(red_path: str, white_path: str) -> pd.DataFrame:
 
     Note: Don't forget to add the 'type' attribute.
     """
-    # TODO: Your code here
-    data = None
+    red_df = pd.read_csv(red_path, sep=None, engine='python')
+    white_df = pd.read_csv(white_path, sep=None, engine='python')
 
+    red_df['type'] = 'red'
+    white_df['type'] = 'white'
+
+    data = pd.concat([red_df, white_df], ignore_index=True).dropna()
     return data
 
 
-def remove_outliers(df: pd.DataFrame, features: pd.Index) -> pd.DataFrame:
+def remove_outliers(df: pd.DataFrame, features) -> pd.DataFrame:
     """Removing outliers from a dataset using the IQR method."""
     df_clean = df.copy()
+    cols = features.columns if isinstance(features, pd.DataFrame) else list(features)
 
-    # TODO: Your code here
+    mask = pd.Series(True, index=df_clean.index)
+    for col in cols:
+        if col in df_clean.columns and pd.api.types.is_numeric_dtype(df_clean[col]):
+            q1 = df_clean[col].quantile(0.25)
+            q3 = df_clean[col].quantile(0.75)
+            iqr = q3 - q1
+            lower = q1 - 1.5 * iqr
+            upper = q3 + 1.5 * iqr
+            mask &= (df_clean[col] >= lower) & (df_clean[col] <= upper)
 
-    return df_clean
+    return df_clean[mask].reset_index(drop=True)
 
 
 def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
     """Encoding of categorical variables."""
     data_encoded = data.copy()
-
-    # TODO: Your code here
-
+    if 'type' in data_encoded.columns:
+        data_encoded = pd.get_dummies(data_encoded, columns=['type'], drop_first=True, dtype=int)
     return data_encoded
 
 
@@ -45,9 +57,8 @@ def scale_features(
     X_train: pd.DataFrame
 ) -> np.ndarray:
     """Standartization (scaling) of features"""
-    # TODO: Your code here
-    X_train_scaled = None
-
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
     return X_train_scaled
 
 
@@ -56,22 +67,25 @@ def apply_pca(X: pd.DataFrame) -> np.ndarray:
     Application of the principal component analysis (PCA) method.
     """
     X_scaled = scale_features(X)
-
-    # TODO: Your code here
-
-    X_pca = None
+    pca = PCA(n_components=2, random_state=42)
+    X_pca = pca.fit_transform(X_scaled)
     return X_pca
 
 
 def perform_clustering(X_pca: np.ndarray) -> dict[str, float | np.ndarray]:
     """Performing clustering based on PCA results."""
-    # K-means
-    # TODO: Your code here
+    best_score = -1.0
+    best_labels = None
 
-    # Model evaluation
-    # TODO: Your code here
-    results = {'labels': [], 'silhouette_score': 0.0}
+    for k in range(2, 5):
+        kmeans = KMeans(n_clusters=k, random_state=42, n_init=10)
+        labels = kmeans.fit_predict(X_pca)
+        score = float(silhouette_score(X_pca, labels))
+        if score > best_score:
+            best_score = score
+            best_labels = labels
 
+    results = {'labels': best_labels, 'silhouette_score': best_score}
     return results
 
 
